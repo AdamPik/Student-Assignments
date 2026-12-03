@@ -99,11 +99,11 @@ await source('apple', !!process.env.APPLE_ICS_URL?.trim(), async () => {
     if (!res.ok) throw new Error(`iCloud calendar #${i + 1} HTTP ${res.status}`);
     const text = await res.text();
     if (!text.includes('BEGIN:VCALENDAR')) throw new Error(`Link #${i + 1} is not an ICS calendar (is the link correct?)`);
-    all.push(...expandEvents(parseIcs(text), nowMs - 864e5, nowMs + 45 * 864e5).map((e) => ({ ...e, id: `${i}:${e.id}` })));
+    all.push(...expandEvents(parseIcs(text), nowMs - 7 * 864e5, nowMs + 120 * 864e5).map((e) => ({ ...e, id: `${i}:${e.id}` })));
   }
   next.events = all
     .sort((a, b) => a.start.localeCompare(b.start))
-    .slice(0, 400)
+    .slice(0, 1000)
     .map(({ id, title, start, end, allDay, location }) => ({ id, title, start, end, allDay, location }));
 });
 
