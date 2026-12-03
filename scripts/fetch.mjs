@@ -2,6 +2,7 @@
 // Each source fails independently: on error the previous data for that source is kept.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { decrypt, encrypt } from './crypto.mjs';
+import { notify } from './notify.mjs';
 
 const OUT = 'public/data.enc.json';
 const passphrase = process.env.DASHBOARD_PASSPHRASE;
@@ -136,6 +137,12 @@ await source('wind', true, async () => {
     dir: hourly.wind_direction_10m[i],
   }));
 });
+
+try {
+  await notify(next);
+} catch (err) {
+  console.error(`notify: FAILED - ${err.message ?? err}`);
+}
 
 await mkdir('public', { recursive: true });
 await writeFile(OUT, JSON.stringify(await encrypt(next, passphrase)));
