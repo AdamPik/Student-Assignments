@@ -87,14 +87,20 @@ if (process.env.MOODLE_ICS_URL) {
   await writeFile(`public/${next.feed.path}`, buildFeed(next.assignments));
 }
 
-// ---------- Apple Calendar (iCloud public calendar link) ----------
-await source('apple', !!process.env.APPLE_ICS_URL, async () => {
-  const res = await fetch(process.env.APPLE_ICS_URL.trim().replace(/^webcal/i, 'https'));
-  if (!res.ok) throw new Error(`iCloud calendar HTTP ${res.status}`);
-  const text = await res.text();
-  if (!text.includes('BEGIN:VCALENDAR')) throw new Error('Response is not an ICS calendar (is the link correct?)');
+// ---------- Apple Calendar (iCloud public calendar links; several allowed, separated by spaces/commas/newlines) ----------
+await source('apple', !!process.env.APPLE_ICS_URL?.trim(), async () => {
+  const urls = process.env.APPLE_ICS_URL.split(/[\s,]+/).filter(Boolean);
   const nowMs = Date.now();
-  next.events = expandEvents(parseIcs(text), nowMs - 864e5, nowMs + 45 * 864e5)
+  const all = [];
+  for (const [i, url] of urls.entries()) {
+    const res = await fetch(url.replace(/^webcal/i, 'https'));
+    if (!res.ok) throw new Error(`iCloud calendar #${i + 1} HTTP ${res.status}`);
+    const text = await res.text();
+    if (!text.includes('BEGIN:VCALENDAR')) throw new Error(`Link #${i + 1} is not an ICS calendar (is the link correct?)`);
+    all.push(...expandEvents(parseIcs(text), nowMs - 864e5, nowMs + 45 * 864e5).map((e) => ({ ...e, id: `${i}:${e.id}` })));
+  }
+  next.events = all
+    .sort((a, b) => a.start.localeCompare(b.start))
     .slice(0, 400)
     .map(({ id, title, start, end, allDay, location }) => ({ id, title, start, end, allDay, location }));
 });
