@@ -115,6 +115,14 @@ input:not([type='checkbox']) { padding: 10px; border: 1px solid var(--line); bor
 .pill.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .view-switch { margin-bottom: 12px; }
 
+.wind-list li { align-items: center; }
+.wind-day { font-weight: 600; }
+.track { position: relative; height: 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; margin: 6px 0; overflow: hidden; }
+.fill { height: 100%; background: var(--muted); border-radius: 999px; }
+.windy .fill { background: var(--accent); }
+.mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); opacity: 0.35; }
+.wind-list strong { font-size: 18px; white-space: nowrap; }
+
 /* month grid */
 .month-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .month-head h2 { flex: 1; margin: 0; text-align: center; }

@@ -161,7 +161,7 @@ await source('wind', true, async () => {
   const url =
     'https://api.open-meteo.com/v1/forecast?latitude=32.794&longitude=34.9896' +
     '&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m&wind_speed_unit=kn' +
-    '&timezone=Asia%2FJerusalem&forecast_days=3';
+    '&timezone=Asia%2FJerusalem&forecast_days=7';
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
   const { hourly } = await res.json();

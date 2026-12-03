@@ -51,19 +51,17 @@ export async function notify(data, now = new Date(), env = process.env) {
     }
   }
 
-  // Good wind during daytime hours in the next 24h, one message per day
-  const from = nowLocal.slice(0, 13);
-  const to = local(new Date(+now + 864e5)).slice(0, 13);
-  const byDay = {};
-  for (const w of data.wind) {
-    const h = +w.time.slice(11, 13);
-    if (w.time.slice(0, 13) >= from && w.time.slice(0, 13) < to && h >= 8 && h <= 19 && w.speed >= KITE_KNOTS) {
-      (byDay[w.time.slice(0, 10)] ??= []).push(w);
-    }
-  }
-  for (const [day, hours] of Object.entries(byDay)) {
-    const peak = hours.reduce((b, w) => (w.speed > b.speed ? w : b));
-    await send(`wind:${day}`, `🪁 Good wind ${day}: ${Math.round(peak.speed)} kn peak (gusts ${Math.round(peak.gust)}), ${hours[0].time.slice(11)}–${hours.at(-1).time.slice(11)}`);
+  // Heads-up for tomorrow: daytime wind of 14+ knots in the forecast, sent once, in the afternoon/evening (15:00-21:59 Haifa)
+  const tomorrow = local(new Date(+now + 864e5)).slice(0, 10);
+  const windy = data.wind.filter((w) => w.time.slice(0, 10) === tomorrow && +w.time.slice(11, 13) >= 8 && +w.time.slice(11, 13) <= 19 && Math.round(w.speed) >= KITE_KNOTS);
+  if (windy.length && hourNow >= 15 && hourNow <= 21) {
+    const peak = windy.reduce((b, w) => (w.speed > b.speed ? w : b));
+    const compass = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(peak.dir / 45) % 8];
+    const label = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${tomorrow}T12:00:00Z`));
+    await send(
+      `wind:${tomorrow}`,
+      `🪁 Windy tomorrow (${label})\nUp to ${Math.round(peak.speed)} kn ${compass}, gusts ${Math.round(peak.gust)}\n${KITE_KNOTS}+ kn from ${windy[0].time.slice(11)} to ${windy.at(-1).time.slice(11)}`,
+    );
   }
 
   // Important unread emails from the last 6 hours

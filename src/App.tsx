@@ -5,9 +5,9 @@ import { decrypt, type Envelope } from './crypto';
 import { I18nProvider, useI18n, type Key } from './i18n';
 import { useStored } from './storage';
 import type { Assignment, Data, Email, SourceStatus, WindHour } from './types';
+import { KITE_KNOTS, WindTab } from './WindTab';
 
 type Tab = 'overview' | 'assignments' | 'calendar' | 'emails' | 'wind';
-const KITE_KNOTS = 14;
 const PASS_KEY = 'dashboard-pass';
 
 export default function App() {
@@ -170,10 +170,10 @@ function Dashboard({ data, onLock }: { data: Data; onLock: () => void }) {
             <h2>{t('windNext24')}</h2>
             {bestWind ? (
               <p>
-                <strong className={bestWind.speed >= KITE_KNOTS ? 'good' : ''}>
+                <strong className={Math.round(bestWind.speed) >= KITE_KNOTS ? 'good' : ''}>
                   {t('windPeak', { n: Math.round(bestWind.speed), time: bestWind.time.slice(11), dir: compass(bestWind.dir), g: Math.round(bestWind.gust) })}
                 </strong>
-                {bestWind.speed >= KITE_KNOTS ? t('kiteable') : ''}
+                {Math.round(bestWind.speed) >= KITE_KNOTS ? t('kiteable') : ''}
               </p>
             ) : (
               <p className="muted">{t('noWind')}</p>
@@ -217,32 +217,7 @@ function Dashboard({ data, onLock }: { data: Data; onLock: () => void }) {
         </section>
       )}
 
-      {tab === 'wind' && (
-        <section className="card">
-          <table>
-            <thead>
-              <tr>
-                <th>{t('colTime')}</th>
-                <th>{t('colWind')}</th>
-                <th>{t('colGust')}</th>
-                <th>{t('colDir')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {upcomingWind.map((w) => (
-                <tr key={w.time} className={w.speed >= KITE_KNOTS ? 'kite' : ''}>
-                  <td dir="ltr">
-                    {w.time.slice(5, 10)} {w.time.slice(11)}
-                  </td>
-                  <td>{Math.round(w.speed)} kn</td>
-                  <td>{Math.round(w.gust)}</td>
-                  <td>{compass(w.dir)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
+      {tab === 'wind' && <WindTab hours={upcomingWind} />}
     </div>
   );
 }
