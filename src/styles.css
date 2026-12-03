@@ -37,3 +37,14 @@ tr.kite td { background: var(--lime); }
 .gate input { padding: 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
 .gate button { padding: 10px; border: 0; border-radius: 8px; background: var(--deep); color: #fff; }
 .gate button:disabled { opacity: 0.5; }
+
+.course { background: var(--bg); border: 1px solid var(--c); border-left-width: 8px; border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
+.course summary { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; list-style: none; flex-wrap: wrap; }
+.course summary::-webkit-details-marker { display: none; }
+.course summary::before { content: '▸'; color: var(--c); transition: transform 0.15s; }
+.course[open] summary::before { transform: rotate(90deg); }
+.course-name { font-weight: 700; color: var(--c); font-size: 16px; flex: 1; min-width: 40%; }
+.badge { background: var(--c); color: #fff; border-radius: 999px; padding: 0 9px; font-size: 13px; font-weight: 600; }
+.course .list { background: #fff; padding: 4px 14px; }
+.tagged { border-left: 4px solid var(--c); padding-left: 10px !important; }
+.chip { background: var(--bg); color: var(--c); border: 1px solid var(--c); border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 600; }

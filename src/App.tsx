@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { decrypt, type Envelope } from './crypto';
 
 interface Assignment {
@@ -54,6 +54,21 @@ const dueIn = (iso: string) => {
   if (h < 24) return `in ${Math.max(1, Math.round(h))}h`;
   return `in ${Math.round(h / 24)}d`;
 };
+
+const NO_COURSE = 'Other';
+const courseOf = (a: Assignment) => a.course.trim() || NO_COURSE;
+
+// Golden-angle hues over the sorted course list give each subject a clearly different, stable colour.
+type Colors = Record<string, CSSProperties>;
+function courseColors(items: Assignment[]): Colors {
+  const names = [...new Set(items.map(courseOf))].sort();
+  return Object.fromEntries(
+    names.map((n, i) => {
+      const hue = Math.round((i * 137.5) % 360);
+      return [n, { '--c': `hsl(${hue} 65% 40%)`, '--bg': `hsl(${hue} 80% 95%)` } as CSSProperties];
+    }),
+  );
+}
 
 export default function App() {
   const [data, setData] = useState<Data | null>(null);
@@ -116,7 +131,11 @@ function Dashboard({ data, onLock }: { data: Data; onLock: () => void }) {
       return n;
     });
 
-  const upcoming = useMemo(() => data.assignments.filter((a) => !done[a.id] && new Date(a.due).getTime() > Date.now() - 864e5), [data, done]);
+  const upcoming = useMemo(
+    () => data.assignments.filter((a) => !done[a.id] && new Date(a.due).getTime() > Date.now() - 864e5).sort((x, y) => x.due.localeCompare(y.due)),
+    [data, done],
+  );
+  const colors = useMemo(() => courseColors(data.assignments), [data.assignments]);
   const unread = data.emails.filter((m) => m.unread).length;
   const upcomingWind = useMemo(() => {
     // Forecast times are Haifa local, so compare against Haifa local "now".
@@ -154,7 +173,7 @@ function Dashboard({ data, onLock }: { data: Data; onLock: () => void }) {
         <div className="grid">
           <section className="card">
             <h2>Next deadlines</h2>
-            <AssignmentList items={upcoming.slice(0, 5)} done={done} toggle={toggle} />
+            <AssignmentList items={upcoming.slice(0, 5)} done={done} toggle={toggle}             colors={colors} />
           </section>
           <section className="card">
             <h2>Wind today / next 24h</h2>
@@ -175,8 +194,8 @@ function Dashboard({ data, onLock }: { data: Data; onLock: () => void }) {
         </div>
       )}
       {tab === 'assignments' && (
-        <section className="card">
-          <AssignmentList items={upcoming} done={done} toggle={toggle} />
+        <section>
+          <AssignmentGroups items={upcoming} done={done} toggle={toggle} colors={colors} />
           {data.assignments.some((a) => done[a.id]) && <p className="muted">{Object.values(done).filter(Boolean).length} marked done (hidden).</p>}
         </section>
       )}
@@ -229,20 +248,73 @@ function SourceWarnings({ status }: { status: Data['status'] }) {
   );
 }
 
-function AssignmentList({ items, done, toggle }: { items: Assignment[]; done: Record<string, boolean>; toggle: (id: string) => void }) {
+interface ListProps {
+  items: Assignment[];
+  done: Record<string, boolean>;
+  toggle: (id: string) => void;
+  colors: Colors;
+}
+
+function DueLabel({ iso }: { iso: string }) {
+  const rel = dueIn(iso);
+  return (
+    <>
+      {fmtDate(iso)} · <span className={rel === 'overdue' || rel.endsWith('h') ? 'err' : ''}>{rel}</span>
+    </>
+  );
+}
+
+function AssignmentGroups({ items, done, toggle, colors }: ListProps) {
+  if (!items.length) return <p className="card muted">Nothing due. (Is MOODLE_ICS_URL configured?)</p>;
+  const groups = new Map<string, Assignment[]>();
+  for (const a of items) groups.set(courseOf(a), [...(groups.get(courseOf(a)) ?? []), a]);
+  // Subjects with the nearest deadline first (items arrive sorted by due date).
+  const ordered = [...groups.entries()].sort((a, b) => a[1][0].due.localeCompare(b[1][0].due));
+  return (
+    <>
+      {ordered.map(([course, list]) => (
+        <details key={course} className="course" style={colors[course]}>
+          <summary>
+            <span className="course-name">{course}</span>
+            <span className="badge">{list.length}</span>
+            <span className="muted">
+              next: <DueLabel iso={list[0].due} />
+            </span>
+          </summary>
+          <ul className="list">
+            {list.map((a) => (
+              <li key={a.id}>
+                <input type="checkbox" checked={!!done[a.id]} onChange={() => toggle(a.id)} aria-label="Mark done" />
+                <div>
+                  <a href={a.url || undefined} target="_blank" rel="noreferrer">
+                    {a.title}
+                  </a>
+                  <div className="muted">
+                    <DueLabel iso={a.due} />
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
+    </>
+  );
+}
+
+function AssignmentList({ items, done, toggle, colors }: ListProps) {
   if (!items.length) return <p className="muted">Nothing due. (Is MOODLE_ICS_URL configured?)</p>;
   return (
     <ul className="list">
       {items.map((a) => (
-        <li key={a.id}>
+        <li key={a.id} className="tagged" style={colors[courseOf(a)]}>
           <input type="checkbox" checked={!!done[a.id]} onChange={() => toggle(a.id)} aria-label="Mark done" />
           <div>
             <a href={a.url || undefined} target="_blank" rel="noreferrer">
               {a.title}
             </a>
             <div className="muted">
-              {a.course && `${a.course} · `}
-              {fmtDate(a.due)} · <span className={dueIn(a.due) === 'overdue' || dueIn(a.due).endsWith('h') ? 'err' : ''}>{dueIn(a.due)}</span>
+              <span className="chip">{courseOf(a)}</span> <DueLabel iso={a.due} />
             </div>
           </div>
         </li>
