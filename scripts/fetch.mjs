@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHmac } from 'node:crypto';
 import { decrypt, encrypt } from './crypto.mjs';
 import { buildFeed, expandEvents, icsIso, parseIcs, val } from './ics.mjs';
+import { fetchGmail } from './gmail.mjs';
 import { notify } from './notify.mjs';
 
 const OUT = 'public/data.enc.json';
@@ -27,6 +28,7 @@ const next = {
   events: prev.events ?? [],
   feed: prev.feed,
   emails: prev.emails ?? [],
+  mailBy: { ...prev.mailBy },
   wind: prev.wind ?? [],
   state: { ...prev.state },
   status: { ...prev.status },
@@ -129,7 +131,7 @@ await source('outlook', !!(process.env.MS_CLIENT_ID && msRefresh), async () => {
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token.access_token}` } });
   if (!res.ok) throw new Error(`Graph HTTP ${res.status}`);
   const { value } = await res.json();
-  next.emails = value.map((m) => ({
+  next.mailBy.outlook = value.map((m) => ({
     id: m.id,
     subject: m.subject || '(no subject)',
     from: m.from?.emailAddress?.name || m.from?.emailAddress?.address || '',
@@ -139,6 +141,20 @@ await source('outlook', !!(process.env.MS_CLIENT_ID && msRefresh), async () => {
     url: m.webLink,
   }));
 });
+
+  // ---------- Gmail (school mail forwarded to a Gmail label, read over IMAP with an app password) ----------
+  await source('gmail', !!(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD), async () => {
+    next.mailBy.gmail = await fetchGmail({
+      user: process.env.GMAIL_USER,
+      password: process.env.GMAIL_APP_PASSWORD.replace(/\s+/g, ''),
+      label: process.env.GMAIL_LABEL?.trim() || 'INBOX',
+    });
+  });
+
+  next.emails = Object.values(next.mailBy)
+    .flat()
+    .sort((a, b) => b.received.localeCompare(a.received))
+    .slice(0, 25);
 
 // ---------- Haifa wind (Open-Meteo, no API key) ----------
 await source('wind', true, async () => {

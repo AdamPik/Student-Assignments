@@ -44,5 +44,5 @@ export interface Data {
   emails: Email[];
   wind: WindHour[];
   feed?: { path: string };
-  status: Partial<Record<'moodle' | 'outlook' | 'wind' | 'apple', SourceStatus>>;
+  status: Partial<Record<'moodle' | 'outlook' | 'gmail' | 'wind' | 'apple', SourceStatus>>;
 }

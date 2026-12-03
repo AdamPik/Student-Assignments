@@ -247,7 +247,7 @@ function Dashboard({ data, onLock }: { data: Data; onLock: () => void }) {
   );
 }
 
-const SOURCE_LABEL: Record<string, Key> = { moodle: 'srcMoodle', outlook: 'srcOutlook', wind: 'srcWind', apple: 'srcApple' };
+const SOURCE_LABEL: Record<string, Key> = { moodle: 'srcMoodle', outlook: 'srcOutlook', gmail: 'srcGmail', wind: 'srcWind', apple: 'srcApple' };
 
 function SourceWarnings({ status }: { status: Data['status'] }) {
   const { t, fmtDateTime } = useI18n();
