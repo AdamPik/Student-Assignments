@@ -1,0 +1,39 @@
+:root {
+  --ink: #172b2c;
+  --muted: #607374;
+  --paper: #f6f7f2;
+  --deep: #174e4a;
+  --lime: #d8f278;
+  --line: #d6e0d9;
+  --bad: #c0392b;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); line-height: 1.5; }
+a { color: var(--deep); }
+button { font: inherit; cursor: pointer; }
+.app, .gate { max-width: 860px; margin: 0 auto; padding: 16px; }
+header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+header h1 { margin: 0; font-size: 22px; flex: 1; }
+nav { display: flex; gap: 6px; margin: 14px 0; overflow-x: auto; }
+nav button { border: 1px solid var(--line); background: #fff; padding: 8px 14px; border-radius: 999px; white-space: nowrap; }
+nav button.active { background: var(--deep); color: #fff; border-color: var(--deep); }
+.grid { display: grid; gap: 12px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.card h2 { margin: 0 0 8px; font-size: 16px; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.list li:first-child { border-top: 0; }
+.muted { color: var(--muted); font-size: 13px; }
+.err { color: var(--bad); }
+.good { color: var(--deep); background: var(--lime); padding: 1px 6px; border-radius: 4px; }
+.warn { background: #fff4e5; border: 1px solid #f0c27b; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; font-size: 13px; }
+.link { background: none; border: 0; color: var(--muted); text-decoration: underline; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); }
+tr.kite td { background: var(--lime); }
+.gate { display: flex; flex-direction: column; gap: 10px; max-width: 340px; margin-top: 20vh; }
+.gate input { padding: 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.gate button { padding: 10px; border: 0; border-radius: 8px; background: var(--deep); color: #fff; }
+.gate button:disabled { opacity: 0.5; }
