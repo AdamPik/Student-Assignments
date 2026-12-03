@@ -47,7 +47,7 @@ export async function notify(data, now = new Date(), env = process.env) {
   for (const a of data.assignments) {
     const ms = new Date(a.due) - now;
     if (ms > 0 && ms <= 864e5) {
-      await send(`due:${a.id}`, `⏰ Due soon: ${a.title}\n${a.course ? a.course + ' · ' : ''}${fmt(a.due)}${a.url ? '\n' + a.url : ''}`);
+      await send(`due:${a.id}`, `⏰ Due soon: ${a.title}\n${a.courseName || a.course ? (a.courseName || a.course) + ' · ' : ''}${fmt(a.due)}${a.url ? '\n' + a.url : ''}`);
     }
   }
 
@@ -80,8 +80,16 @@ export async function notify(data, now = new Date(), env = process.env) {
     const unread = data.emails.filter((m) => m.unread).length;
     const today = data.wind.filter((w) => w.time.slice(0, 10) === nowLocal.slice(0, 10) && +w.time.slice(11, 13) >= 8 && +w.time.slice(11, 13) <= 19);
     const peak = today.reduce((b, w) => (!b || w.speed > b.speed ? w : b), null);
+    const todayStr = nowLocal.slice(0, 10);
+    const todays = (data.events ?? [])
+      .filter((e) => (e.allDay ? e.start <= todayStr && e.end > todayStr : local(new Date(e.start)).slice(0, 10) === todayStr))
+      .slice(0, 8);
     const lines = [
       '☀️ Good morning',
+      todays.length
+        ? "Today's events:\n" +
+          todays.map((e) => `• ${e.allDay ? 'All day' : local(new Date(e.start)).slice(11, 16)} ${e.title}${e.location ? ' @ ' + e.location : ''}`).join('\n')
+        : '',
       soon.length ? 'Due in the next 3 days:\n' + soon.map((a) => `• ${a.title} (${fmt(a.due)})`).join('\n') : 'Nothing due in the next 3 days.',
       `Unread emails: ${unread}`,
       peak ? `Wind today: up to ${Math.round(peak.speed)} kn around ${peak.time.slice(11)}` : '',

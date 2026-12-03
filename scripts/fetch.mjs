@@ -1,7 +1,9 @@
-// Fetches Moodle deadlines, Outlook inbox and Haifa wind, then writes an encrypted public/data.enc.json.
+// Fetches Moodle deadlines, Apple Calendar events, Outlook inbox and Haifa wind, then writes an encrypted public/data.enc.json.
 // Each source fails independently: on error the previous data for that source is kept.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHmac } from 'node:crypto';
 import { decrypt, encrypt } from './crypto.mjs';
+import { buildFeed, expandEvents, icsIso, parseIcs, val } from './ics.mjs';
 import { notify } from './notify.mjs';
 
 const OUT = 'public/data.enc.json';
@@ -22,6 +24,8 @@ const now = new Date().toISOString();
 const next = {
   updatedAt: now,
   assignments: prev.assignments ?? [],
+  events: prev.events ?? [],
+  feed: prev.feed,
   emails: prev.emails ?? [],
   wind: prev.wind ?? [],
   state: { ...prev.state },
@@ -44,27 +48,11 @@ async function source(name, configured, fn) {
 }
 
 // ---------- Moodle (calendar export ICS) ----------
-function parseIcs(text) {
-  const unescape = (s) => s.replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1');
-  const events = [];
-  let cur = null;
-  for (const line of text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)) {
-    if (line === 'BEGIN:VEVENT') cur = {};
-    else if (line === 'END:VEVENT') {
-      if (cur) events.push(cur);
-      cur = null;
-    } else if (cur) {
-      const i = line.indexOf(':');
-      if (i > 0) cur[line.slice(0, i).split(';')[0]] = unescape(line.slice(i + 1));
-    }
-  }
-  return events;
-}
-
-function icsDate(v) {
-  const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2}))?/.exec(v ?? '');
-  if (!m) return null;
-  return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0))).toISOString();
+let courseNames = {};
+try {
+  courseNames = JSON.parse(await readFile('course-names.json', 'utf8'));
+} catch {
+  // optional file: { "234114": "Introduction to CS" }
 }
 
 await source('moodle', !!process.env.MOODLE_ICS_URL, async () => {
@@ -74,16 +62,41 @@ await source('moodle', !!process.env.MOODLE_ICS_URL, async () => {
   if (!text.includes('BEGIN:VCALENDAR')) throw new Error('Response is not an ICS calendar (is the URL correct?)');
   const cutoff = Date.now() - 14 * 864e5;
   next.assignments = parseIcs(text)
-    .map((e) => ({
-      id: e.UID,
-      title: e.SUMMARY ?? '(untitled)',
-      course: e.CATEGORIES ?? '',
-      due: icsDate(e.DTEND ?? e.DTSTART),
-      url: e.URL ?? '',
-      description: (e.DESCRIPTION ?? '').slice(0, 500),
-    }))
+    .map((e) => {
+      const course = (val(e, 'CATEGORIES') ?? '').trim();
+      return {
+        id: val(e, 'UID'),
+        title: val(e, 'SUMMARY') ?? '(untitled)',
+        course,
+        courseName: courseNames[course] ?? '',
+        due: icsIso(e.DTEND?.[0] ?? e.DTSTART?.[0]),
+        url: val(e, 'URL') ?? '',
+        description: (val(e, 'DESCRIPTION') ?? '').slice(0, 500),
+      };
+    })
     .filter((e) => e.id && e.due && new Date(e.due).getTime() >= cutoff)
     .sort((a, b) => a.due.localeCompare(b.due));
+});
+
+// Deadlines feed for Apple Calendar. The file name is derived from the passphrase, so the URL is unguessable;
+// it is gitignored (not committed) and only exists in the deployed site.
+if (process.env.MOODLE_ICS_URL) {
+  const token = createHmac('sha256', passphrase).update('calendar-feed').digest('hex').slice(0, 24);
+  next.feed = { path: `cal-${token}.ics` };
+  await mkdir('public', { recursive: true });
+  await writeFile(`public/${next.feed.path}`, buildFeed(next.assignments));
+}
+
+// ---------- Apple Calendar (iCloud public calendar link) ----------
+await source('apple', !!process.env.APPLE_ICS_URL, async () => {
+  const res = await fetch(process.env.APPLE_ICS_URL.trim().replace(/^webcal/i, 'https'));
+  if (!res.ok) throw new Error(`iCloud calendar HTTP ${res.status}`);
+  const text = await res.text();
+  if (!text.includes('BEGIN:VCALENDAR')) throw new Error('Response is not an ICS calendar (is the link correct?)');
+  const nowMs = Date.now();
+  next.events = expandEvents(parseIcs(text), nowMs - 864e5, nowMs + 45 * 864e5)
+    .slice(0, 400)
+    .map(({ id, title, start, end, allDay, location }) => ({ id, title, start, end, allDay, location }));
 });
 
 // ---------- Outlook (Microsoft Graph, delegated refresh token) ----------
